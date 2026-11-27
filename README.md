@@ -34,6 +34,26 @@ cd ~/code/your-project
 
 Then restart Claude Code and run `/antigravity:setup`.
 
+## Director mode (the shortcut)
+
+Start any project with:
+
+> **Director mode: build a photoreal watch 3D viewer**
+
+or `/director-mode <what to build>`. Claude then:
+
+1. adds the kit to the repo if it's missing (`CLAUDE.md` rules + `.claude/agy-kit/`), and commits it
+2. picks the build mode: **auto** on your laptop (it starts Neon itself) or **SPEC** in the
+   app (it pushes `SPEC.md` and you run `agy` on your laptop)
+3. asks up to 3 taste questions and writes `DIRECTION.md`
+4. writes the round 1 `SPEC.md` on a feature branch, with 2–3 variants if the look is open
+5. starts the build, then runs the review rounds until it's right
+
+The playbook is [`skills/director-mode/SKILL.md`](skills/director-mode/SKILL.md). On the laptop,
+`setup.sh` installs a small loader skill in `~/.claude/skills/director-mode/` that points at
+your clone of this repo, so `git pull` keeps it current. In the cloud, the environment's setup
+script clones this repo to `/opt/agy-kit` and installs the same loader in every session.
+
 ## What `setup.sh` does
 
 | Step | Change | Where |
@@ -46,8 +66,10 @@ Then restart Claude Code and run `/antigravity:setup`.
 | 5. Smoke test | `agy-delegate --tier pro --read-only --digest` in your project. Checks the digest came back, `AGY_USAGE.model` is Neon, and `git status` didn't change | read-only |
 
 Every edited file is first copied to `<file>.bak.<timestamp>`, and only when something changes.
-Flags: `--project <dir>` (repeatable), `--claude-md global|repo|skip`, `--test-rule`,
-`--skip-plugin`, `--skip-smoke`, `--spec-only`, `--yes`, `--dry-run`.
+It also installs the Director mode skill. Flags: `--project <dir>` (repeatable),
+`--claude-md global|repo|skip`, `--test-rule`, `--skip-plugin`, `--skip-smoke`, `--spec-only`,
+`--repo-kit` (kit files only, no agy checks: what Director mode runs in the cloud), `--yes`,
+`--dry-run`.
 
 ## Daily cheat sheet (inside Claude Code)
 
@@ -113,3 +135,5 @@ and step 2 on your laptop.
 - `templates/SPEC.template.md`: the handoff template, with visual gates, variants and taste rounds.
 - `templates/DIRECTION.template.md`: the once-per-project art direction brief (web, 3D, video).
 - `templates/visual-check.mjs`: the screenshot and console-error gate for visual work.
+- `skills/director-mode/SKILL.md`: the Director mode playbook.
+- `templates/director-loader.md`: the small loader skill installed on the laptop and in cloud sessions.

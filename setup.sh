@@ -37,7 +37,7 @@ STAMP="$(date +%Y%m%d-%H%M%S)"
 
 PROJECTS=()
 CLAUDE_MD_SCOPE=""
-TEST_RULE=0 SKIP_PLUGIN=0 SKIP_SMOKE=0 ASSUME_YES=0 DRY_RUN=0 SPEC_ONLY=0
+TEST_RULE=0 SKIP_PLUGIN=0 SKIP_SMOKE=0 ASSUME_YES=0 DRY_RUN=0 SPEC_ONLY=0 REPO_KIT=0
 PLUGIN_READY=0 SMOKE_RC=0
 
 # ---------------------------------------------------------------- helpers
@@ -59,6 +59,8 @@ Options:
   --skip-plugin            don't install/configure the Claude Code plugin
   --skip-smoke             don't run the read-only smoke test
   --spec-only              SPEC.md two-terminal workflow only (forced on native Windows)
+  --repo-kit               only add the CLAUDE.md contract + .claude/agy-kit/ to the project(s);
+                           no agy, plugin or permission changes (used by Director mode in the cloud)
   -y, --yes                accept defaults, no prompts
   -n, --dry-run            print what would change, write nothing
   -h, --help
@@ -101,6 +103,39 @@ ver_lt() {  # ver_lt a b: true when version a < b (pure shell; `sort -V` isn't u
   return 1
 }
 
+# install_contract <CLAUDE.md path> <kit dir> <kit dir as written in the contract>
+# Kit files: SPEC.template.md, DIRECTION.template.md, visual-check.mjs. {{KIT}} is
+# replaced with the kit path in the contract and the SPEC template.
+install_contract() {
+  local md="$1" kit="$2" kit_ref="$3"
+  if [ "$DRY_RUN" -eq 1 ]; then
+    info "would write the contract block into $md and the kit files into $kit"; return 0
+  fi
+  mkdir -p "$(dirname "$md")" "$kit"
+  python3 - "$md" "$KIT_DIR/templates" "$kit" "$kit_ref" "$BEGIN_MARK" "$END_MARK" "$STAMP" <<'PY'
+import os, re, shutil, sys
+md, src, kit, kit_ref, begin, end, stamp = sys.argv[1:8]
+def render(name):
+    return open(os.path.join(src, name), encoding="utf-8").read().replace("{{KIT}}", kit_ref)
+for name in ("SPEC.template.md", "DIRECTION.template.md", "visual-check.mjs"):
+    with open(os.path.join(kit, name), "w", encoding="utf-8") as f:
+        f.write(render(name))
+body = render("claude-md-contract.md").strip()
+block = "%s\n%s\n%s\n" % (begin, body, end)
+old = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
+pat = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.S)
+new = pat.sub(lambda m: block, old, count=1) if pat.search(old) else (old.rstrip() + "\n\n" + block if old.strip() else block)
+if new == old:
+    print("  \u2713 contract already up to date in " + md); sys.exit(0)
+if old:
+    shutil.copy2(md, md + ".bak." + stamp); print("    backup: " + md + ".bak." + stamp)
+with open(md, "w", encoding="utf-8") as f:
+    f.write(new)
+print("  \u2713 contract written to " + md)
+PY
+  ok "kit files (SPEC + DIRECTION templates, visual-check.mjs): $(tildify "$kit")"
+}
+
 # ---------------------------------------------------------------- args
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -110,6 +145,7 @@ while [ $# -gt 0 ]; do
     --skip-plugin) SKIP_PLUGIN=1; shift ;;
     --skip-smoke)  SKIP_SMOKE=1; shift ;;
     --spec-only)   SPEC_ONLY=1; shift ;;
+    --repo-kit)    REPO_KIT=1; shift ;;
     -y|--yes)      ASSUME_YES=1; shift ;;
     -n|--dry-run)  DRY_RUN=1; shift ;;
     -h|--help)     usage 0 ;;
@@ -151,7 +187,7 @@ for p in "${PROJECTS[@]}"; do
   p="${p/#\~/$HOME}"
   [ -d "$p" ] || die "project directory not found: $p"
   p="$(cd "$p" && pwd -P)"
-  case "$p" in "/"|"$HOME"|"$(cd "$HOME" && pwd -P)") die "refusing $p: too broad a write grant. Pass a project directory." ;; esac
+  case "$p" in "/"|"$HOME"|"$(cd "$HOME" 2>/dev/null && pwd -P)") die "refusing $p: too broad a write grant. Pass a project directory." ;; esac
   case "$PLATFORM:$p" in WSL:/mnt/*) warn "$p is on a Windows mount: agy reads it over 9p (20s+ per call). Move it under ~ in WSL." ;; esac
   git -C "$p" rev-parse --is-inside-work-tree >/dev/null 2>&1 \
     || warn "$p is not a git repo: write delegations should run on a branch so you can review and revert"
@@ -159,6 +195,12 @@ for p in "${PROJECTS[@]}"; do
 done
 PROJECTS=("${RESOLVED[@]}")
 ok "project(s): ${PROJECTS[*]}"
+
+if [ "$REPO_KIT" -eq 1 ]; then
+  step "Repo kit: contract + .claude/agy-kit/ only"
+  for p in "${PROJECTS[@]}"; do install_contract "$p/CLAUDE.md" "$p/.claude/agy-kit" ".claude/agy-kit"; done
+  exit 0
+fi
 
 # --- agy
 if ! command -v agy >/dev/null 2>&1; then
@@ -346,38 +388,6 @@ if [ -z "$CLAUDE_MD_SCOPE" ]; then
   info "repo   = <project>/CLAUDE.md, commit it so Claude Code on the web follows it too"
   CLAUDE_MD_SCOPE="$(ask "Where should the rules go? global / repo / skip" "global")"
 fi
-# install_contract <CLAUDE.md path> <kit dir> <kit dir as written in the contract>
-# Kit files: SPEC.template.md, DIRECTION.template.md, visual-check.mjs. {{KIT}} is
-# replaced with the kit path in the contract and the SPEC template.
-install_contract() {
-  local md="$1" kit="$2" kit_ref="$3"
-  if [ "$DRY_RUN" -eq 1 ]; then
-    info "would write the contract block into $md and the kit files into $kit"; return 0
-  fi
-  mkdir -p "$(dirname "$md")" "$kit"
-  python3 - "$md" "$KIT_DIR/templates" "$kit" "$kit_ref" "$BEGIN_MARK" "$END_MARK" "$STAMP" <<'PY'
-import os, re, shutil, sys
-md, src, kit, kit_ref, begin, end, stamp = sys.argv[1:8]
-def render(name):
-    return open(os.path.join(src, name), encoding="utf-8").read().replace("{{KIT}}", kit_ref)
-for name in ("SPEC.template.md", "DIRECTION.template.md", "visual-check.mjs"):
-    with open(os.path.join(kit, name), "w", encoding="utf-8") as f:
-        f.write(render(name))
-body = render("claude-md-contract.md").strip()
-block = "%s\n%s\n%s\n" % (begin, body, end)
-old = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
-pat = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.S)
-new = pat.sub(lambda m: block, old, count=1) if pat.search(old) else (old.rstrip() + "\n\n" + block if old.strip() else block)
-if new == old:
-    print("  \u2713 contract already up to date in " + md); sys.exit(0)
-if old:
-    shutil.copy2(md, md + ".bak." + stamp); print("    backup: " + md + ".bak." + stamp)
-with open(md, "w", encoding="utf-8") as f:
-    f.write(new)
-print("  \u2713 contract written to " + md)
-PY
-  ok "kit files (SPEC + DIRECTION templates, visual-check.mjs): $(tildify "$kit")"
-}
 case "$CLAUDE_MD_SCOPE" in
   global|g) install_contract "$CLAUDE_DIR/CLAUDE.md" "$CLAUDE_DIR/agy-kit" "$(tildify "$CLAUDE_DIR")/agy-kit" ;;
   repo|r)   for p in "${PROJECTS[@]}"; do
@@ -386,6 +396,22 @@ case "$CLAUDE_MD_SCOPE" in
             info "commit CLAUDE.md and .claude/agy-kit/ so cloud sessions get them" ;;
   *)        info "skipped" ;;
 esac
+# Director mode: a small loader skill that points at this kit's playbook, so the playbook
+# stays current with a `git pull` of the kit.
+SKILL_DIR="$CLAUDE_DIR/skills/director-mode"
+if [ "$DRY_RUN" -eq 1 ]; then
+  info "would install the Director mode skill to $(tildify "$SKILL_DIR")"
+else
+  mkdir -p "$SKILL_DIR"
+  python3 - "$KIT_DIR/templates/director-loader.md" "$SKILL_DIR/SKILL.md" "$KIT_DIR" <<'PY'
+import sys
+src, dst, kit = sys.argv[1:4]
+with open(dst, "w", encoding="utf-8") as f:
+    f.write(open(src, encoding="utf-8").read().replace("{{KIT_SRC}}", kit))
+PY
+  ok "Director mode skill: say \"Director mode: <what to build>\" or /director-mode"
+fi
+
 # visual-check.mjs needs Playwright in each web project.
 if command -v node >/dev/null 2>&1; then
   for p in "${PROJECTS[@]}"; do
