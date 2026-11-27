@@ -42,7 +42,7 @@ Then restart Claude Code and run `/antigravity:setup`.
 | 2. Plugin | `claude plugin marketplace add` + `install`; options `default_tier=pro` (Neon) and `usage_log` | `~/.claude/settings.json` |
 | | Auto-allow only `agy-job status/result/list` and `agy-doctor`. Launching a delegation still asks once | `~/.claude/settings.json` |
 | 3. agy permissions | `write_file(<real absolute project path>)`; with `--test-rule`, also `command(npm test)` or the like. Warns about leftover `<placeholder>` or empty rules | `~/.gemini/antigravity-cli/settings.json` |
-| 4. Contract | Delegation rules between markers, plus the SPEC template. Asks **global** (all local projects) or **repo** (commit it so Claude Code on the web sees it too) | `~/.claude/CLAUDE.md` or `<repo>/CLAUDE.md` |
+| 4. Contract | Delegation rules between markers, plus the kit files (SPEC + DIRECTION templates, `visual-check.mjs`). Asks **global** (all local projects) or **repo** (commit it so Claude Code on the web sees it too) | `~/.claude/CLAUDE.md` + `~/.claude/agy-kit/`, or `<repo>/CLAUDE.md` + `<repo>/.claude/agy-kit/` |
 | 5. Smoke test | `agy-delegate --tier pro --read-only --digest` in your project. Checks the digest came back, `AGY_USAGE.model` is Neon, and `git status` didn't change | read-only |
 
 Every edited file is first copied to `<file>.bak.<timestamp>`, and only when something changes.
@@ -58,6 +58,31 @@ Flags: `--project <dir>` (repeatable), `--claude-md global|repo|skip`, `--test-r
 | A question about the repo, cheaply | `/antigravity:delegate --tier flash --read-only --digest <question>` |
 | Check or collect a long run | `/antigravity:status` · `/antigravity:result <id>` · `/antigravity:cancel <id>` |
 | A second opinion on agy's diff | `git diff --stat`, then `/antigravity:review` |
+| Art direction for a new project | *"Write DIRECTION.md for this project"* |
+| A review of a rendered video | `/antigravity:media <file> "<what to check>"` |
+
+## Creative work: Claude has the taste, Neon does the reps
+
+For 3D, interactive sites and video, taste only reaches Neon if it's written down, and
+judging costs far fewer tokens than making:
+
+1. **Once per project**, ask Claude to *"write DIRECTION.md"*: references, palette, type,
+   motion, lighting and materials, video pacing, and a "Never" list, all concrete enough to
+   check on a screenshot.
+2. **Neon builds against it.** Visual specs are gated by `visual-check.mjs` instead of unit tests.
+   It opens each route at desktop and mobile size, fails on console errors, page errors or
+   failed requests, reports FPS, and saves small 1× screenshots to `shots/`:
+   ```
+   /antigravity:handoff --tier pro --background \
+     --verify "node ~/.claude/agy-kit/visual-check.mjs --serve 'npm run dev' --url http://localhost:5173" <requirement>
+   ```
+   Each web project needs Playwright once: `npm i -D playwright && npx playwright install chromium`.
+3. **Claude judges the output, not the code**: at most 3 screenshots, or for video
+   `/antigravity:media out/cut.mp4 "pacing, glitches, audio"` (Gemini watches it, Claude reads
+   the digest).
+4. **Undecided look?** Neon builds 2–3 variants (`/?v=1..3`, lighting presets, alternate cuts) and
+   Claude picks one.
+5. **Taste notes** go into SPEC.md as `## Round N notes`, and Neon does the next round.
 
 ## SPEC.md flow (two terminals, or cloud Claude + local agy over GitHub)
 
@@ -85,4 +110,6 @@ and step 2 on your laptop.
 
 - `setup.sh`: the installer described above.
 - `templates/claude-md-contract.md`: the delegation contract inserted into CLAUDE.md. Edit it, then re-run.
-- `templates/SPEC.template.md`: the handoff template for the manual flow.
+- `templates/SPEC.template.md`: the handoff template, with visual gates, variants and taste rounds.
+- `templates/DIRECTION.template.md`: the once-per-project art direction brief (web, 3D, video).
+- `templates/visual-check.mjs`: the screenshot and console-error gate for visual work.

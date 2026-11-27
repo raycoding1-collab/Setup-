@@ -18,4 +18,12 @@
 
 **Quota signals.** Exit 10 or `AGY_SIGNAL … QUOTA_EXHAUSTED` means the Google quota is spent: retry that task on `--tier flash` or park it as a SPEC.md. Ask before redoing a build on Claude.
 
-**Manual / cloud fallback (SPEC.md).** When the `/antigravity:*` commands are unavailable (plugin not installed, native Windows, Claude Code on the web) or the user wants two terminals: write `SPEC.md` at the repo root from `{{SPEC_TEMPLATE}}`, commit it on a feature branch (push if there is a remote), and stop: tell the user to run `agy` on it. When they say it's done: pull, read SPEC.md's `## Handoff report`, review `git diff <base>...HEAD`, run the gate.
+**Creative work: you have the taste, Neon does the reps.**
+- Once per project, write `DIRECTION.md` at the repo root from `{{KIT}}/DIRECTION.template.md`: concrete, checkable rules, not adjectives. Specs link it; never restate taste per task.
+- Gate visual specs on `node {{KIT}}/visual-check.mjs --serve "<dev cmd>" --url <url> --routes "<routes>"` and pass that as the handoff's `--verify`.
+- Judge output, not code: view at most 3 images from `shots/` (desktop first) or a few render stills. For video/audio, use `/antigravity:media <file> "<what to check>"` and read only its digest.
+- Undecided look: ask Neon for 2–3 variants (`/?v=1..3`, presets or alternate cuts), view them, pick one, and have Neon delete the rest.
+- Feedback is a numbered taste list appended to SPEC.md as `## Round N notes`, then hand it back to Neon. Fix things yourself only when it's a one-liner.
+- Renders, exports and asset pipelines always run in the background (`agy-job start …`).
+
+**Manual / cloud fallback (SPEC.md).** When the `/antigravity:*` commands are unavailable (plugin not installed, native Windows, Claude Code on the web) or the user wants two terminals: write `SPEC.md` at the repo root from `{{KIT}}/SPEC.template.md`, commit it on a feature branch (push if there is a remote), and stop: tell the user to run `agy` on it. When they say it's done: pull, read SPEC.md's `## Handoff report`, review `git diff <base>...HEAD`, run the gate.

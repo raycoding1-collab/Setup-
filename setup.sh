@@ -346,39 +346,54 @@ if [ -z "$CLAUDE_MD_SCOPE" ]; then
   info "repo   = <project>/CLAUDE.md, commit it so Claude Code on the web follows it too"
   CLAUDE_MD_SCOPE="$(ask "Where should the rules go? global / repo / skip" "global")"
 fi
-install_contract() {  # install_contract <CLAUDE.md path> <spec template dest> <spec path shown in contract>
-  local md="$1" spec_dest="$2" spec_ref="$3"
+# install_contract <CLAUDE.md path> <kit dir> <kit dir as written in the contract>
+# Kit files: SPEC.template.md, DIRECTION.template.md, visual-check.mjs. {{KIT}} is
+# replaced with the kit path in the contract and the SPEC template.
+install_contract() {
+  local md="$1" kit="$2" kit_ref="$3"
   if [ "$DRY_RUN" -eq 1 ]; then
-    info "would write the contract block into $md and the template to $spec_dest"; return 0
+    info "would write the contract block into $md and the kit files into $kit"; return 0
   fi
-  mkdir -p "$(dirname "$md")" "$(dirname "$spec_dest")"
-  cp "$KIT_DIR/templates/SPEC.template.md" "$spec_dest"
-  python3 - "$md" "$KIT_DIR/templates/claude-md-contract.md" "$spec_ref" "$BEGIN_MARK" "$END_MARK" "$STAMP" <<'PY'
+  mkdir -p "$(dirname "$md")" "$kit"
+  python3 - "$md" "$KIT_DIR/templates" "$kit" "$kit_ref" "$BEGIN_MARK" "$END_MARK" "$STAMP" <<'PY'
 import os, re, shutil, sys
-md, tpl, spec_ref, begin, end, stamp = sys.argv[1:7]
-body = open(tpl, encoding="utf-8").read().replace("{{SPEC_TEMPLATE}}", spec_ref).strip()
+md, src, kit, kit_ref, begin, end, stamp = sys.argv[1:8]
+def render(name):
+    return open(os.path.join(src, name), encoding="utf-8").read().replace("{{KIT}}", kit_ref)
+for name in ("SPEC.template.md", "DIRECTION.template.md", "visual-check.mjs"):
+    with open(os.path.join(kit, name), "w", encoding="utf-8") as f:
+        f.write(render(name))
+body = render("claude-md-contract.md").strip()
 block = "%s\n%s\n%s\n" % (begin, body, end)
 old = open(md, encoding="utf-8").read() if os.path.exists(md) else ""
 pat = re.compile(re.escape(begin) + r".*?" + re.escape(end) + r"\n?", re.S)
 new = pat.sub(lambda m: block, old, count=1) if pat.search(old) else (old.rstrip() + "\n\n" + block if old.strip() else block)
 if new == old:
-    print("  ✓ contract already up to date in " + md); sys.exit(0)
+    print("  \u2713 contract already up to date in " + md); sys.exit(0)
 if old:
     shutil.copy2(md, md + ".bak." + stamp); print("    backup: " + md + ".bak." + stamp)
 with open(md, "w", encoding="utf-8") as f:
     f.write(new)
-print("  ✓ contract written to " + md)
+print("  \u2713 contract written to " + md)
 PY
-  ok "SPEC template: $spec_dest"
+  ok "kit files (SPEC + DIRECTION templates, visual-check.mjs): $(tildify "$kit")"
 }
 case "$CLAUDE_MD_SCOPE" in
-  global|g) install_contract "$CLAUDE_DIR/CLAUDE.md" "$CLAUDE_DIR/agy-kit/SPEC.template.md" "$(tildify "$CLAUDE_DIR")/agy-kit/SPEC.template.md" ;;
+  global|g) install_contract "$CLAUDE_DIR/CLAUDE.md" "$CLAUDE_DIR/agy-kit" "$(tildify "$CLAUDE_DIR")/agy-kit" ;;
   repo|r)   for p in "${PROJECTS[@]}"; do
-              install_contract "$p/CLAUDE.md" "$p/.claude/SPEC.template.md" ".claude/SPEC.template.md"
+              install_contract "$p/CLAUDE.md" "$p/.claude/agy-kit" ".claude/agy-kit"
             done
-            info "commit CLAUDE.md and .claude/SPEC.template.md so cloud sessions get them" ;;
+            info "commit CLAUDE.md and .claude/agy-kit/ so cloud sessions get them" ;;
   *)        info "skipped" ;;
 esac
+# visual-check.mjs needs Playwright in each web project.
+if command -v node >/dev/null 2>&1; then
+  for p in "${PROJECTS[@]}"; do
+    [ -f "$p/package.json" ] || continue
+    node -e 'require.resolve("playwright", { paths: [process.argv[1]] })' "$p" >/dev/null 2>&1 \
+      || info "visual checks in $(tildify "$p"): npm i -D playwright && npx playwright install chromium"
+  done
+fi
 
 # ================================================================ 5. smoke test
 step "5/5 Read-only smoke test"
@@ -440,13 +455,16 @@ EOF
 fi
 step "Cheat sheet (inside Claude Code)"
 cat <<'EOF'
-  1. Build a test-covered feature on Neon (Claude reads nothing, the tests are the gate):
+  0. Once per project: "Write DIRECTION.md for this project" (Claude's taste, written down once).
+  1. Build a feature on Neon (Claude reads nothing; tests or the visual check are the gate):
        git switch -c feat/x   then   /antigravity:handoff --tier pro --background <requirement>
+       visual work: add --verify "node <kit>/visual-check.mjs --serve 'npm run dev' --url <url>"
   2. Batched implementation / bulk edits (Neon for real work, flash for routine):
        /antigravity:delegate --tier pro --mode accept-edits <whole batch>
        /antigravity:delegate --tier flash --read-only --digest <question about the repo>
   3. Long runs:   /antigravity:status   ·   /antigravity:result <id>   ·   /antigravity:cancel <id>
   4. Review what agy did:   git diff --stat   then   /antigravity:review  (cross-model second opinion)
+     Judge the look: Claude views <= 3 images in shots/; for video: /antigravity:media <file> "<what to check>"
   5. Two-terminal / cloud fallback: ask Claude for a SPEC.md on a branch, then in terminal 2:
        agy   →   "Implement SPEC.md exactly and finish with its Handoff report."
   Health check any time: /antigravity:setup
