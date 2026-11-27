@@ -1,0 +1,21 @@
+## Claude ↔ agy delegation contract (stretch Claude Pro + Google AI Pro)
+
+**Roles.** You (Claude) direct and review: specs, architecture, visual/aesthetic direction, tricky debugging, final review. `agy` (Gemini 4 Neon) builds: scaffolding, multi-file implementation, test loops, long builds/renders.
+
+**Chunk size.** Delegate whole features or test-covered tasks, never file by file (measured 1.3–1.7× *more* costly than doing it yourself).
+- Feature whose tests define "done" (~200+ lines): `/antigravity:handoff --tier pro <requirement>`. Handoff ignores `default_tier`, so always pass `--tier pro` for builds.
+- Batched edits without a test gate: `/antigravity:delegate --tier pro --mode accept-edits --dir . <the whole batch; edit files only, no shell>`. Needs tests/shell: `--yolo`, on a branch.
+- Reads, inventories, routine bulk (renames, boilerplate, docs): `--tier flash` (Gemini 4 Hydrogen). Hardest reasoning: add `--effort xhigh`.
+- Small edits (< ~100 lines) or judgement calls: do them yourself; delegation loses below break-even.
+
+**Context discipline.** Pass `--dir`, never paste files into a delegation. Add `--digest` to every read/analysis. After a build, review `git diff --stat`, then only the diffs that matter, or the rendered artifact. Never read raw agy logs or re-read files agy touched just to "check".
+
+**Verify.** Never trust agy's "done": run the tests/build yourself, and `git status` after every write delegation, including failed or timed-out ones.
+
+**Safety.** Write delegations run on a feature branch or worktree with a clean tree. `agy-handoff` and `--yolo` skip all agy permission prompts machine-wide: never on the default branch, never with secrets in the workspace.
+
+**Long runs.** Anything that may pass ~8 min (Bash caps at 10): `/antigravity:handoff --background …` or `agy-job start …`, keep working, then `/antigravity:status` and `/antigravity:result <id>`. Don't poll in a loop.
+
+**Quota signals.** Exit 10 or `AGY_SIGNAL … QUOTA_EXHAUSTED` means the Google quota is spent: retry that task on `--tier flash` or park it as a SPEC.md. Ask before redoing a build on Claude.
+
+**Manual / cloud fallback (SPEC.md).** When the `/antigravity:*` commands are unavailable (plugin not installed, native Windows, Claude Code on the web) or the user wants two terminals: write `SPEC.md` at the repo root from `{{SPEC_TEMPLATE}}`, commit it on a feature branch (push if there is a remote), and stop: tell the user to run `agy` on it. When they say it's done: pull, read SPEC.md's `## Handoff report`, review `git diff <base>...HEAD`, run the gate.
