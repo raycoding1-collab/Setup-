@@ -9,7 +9,7 @@ architecture and visual direction, debugs the hard parts and reviews. **Antigrav
 ## Where to run it
 
 On **your own machine**: macOS, Linux or **WSL**. Claude Code on the web runs in a cloud
-container where `agy` and your Google sign-in don't exist. From there, use the SPEC.md flow
+container where `agy` and your Google sign-in don't exist. From there, use paste mode
 below; the contract tells cloud Claude to do that automatically.
 
 On **native Windows**, headless `agy -p` can hang with a 0-byte log (no ConPTY, plugin
@@ -44,10 +44,11 @@ or `/director-mode <what to build>`. Claude then:
 
 1. adds the kit to the repo if it's missing (`CLAUDE.md` rules + `.claude/agy-kit/`), and commits it
 2. picks the build mode: **auto** on your laptop (it starts Neon itself) or **SPEC** in the
-   app (it pushes `SPEC.md` and you run `agy` on your laptop)
+   app (it pushes the project files and you paste one line into Antigravity)
 3. asks up to 3 taste questions and writes `DIRECTION.md`
 4. writes the round 1 `SPEC.md` on a feature branch, with 2–3 variants if the look is open
-5. starts the build, then runs the review rounds until it's right
+5. writes `NEON.md`, Neon's standing instructions for every round
+6. gives you the line to paste, then reviews each round when you say *"round N is done"*
 
 The playbook is [`skills/director-mode/SKILL.md`](skills/director-mode/SKILL.md). On the laptop,
 `setup.sh` installs a small loader skill in `~/.claude/skills/director-mode/` that points at
@@ -106,15 +107,19 @@ judging costs far fewer tokens than making:
    Claude picks one.
 5. **Taste notes** go into SPEC.md as `## Round N notes`, and Neon does the next round.
 
-## SPEC.md flow (two terminals, or cloud Claude + local agy over GitHub)
+## Paste mode (the app, or any machine without the plugin)
 
-1. Claude writes `SPEC.md` from the template on a feature branch, commits, pushes, and stops.
-2. You: `git switch feat/<slug> && agy`, then type *"Implement SPEC.md exactly and finish with its
-   Handoff report."* agy commits and pushes.
-3. Claude pulls, reads only the Handoff report, reviews `git diff main...HEAD`, and runs the gate.
+The repo holds everything Neon needs: `NEON.md` (how to run a round, the same every time),
+`DIRECTION.md` (taste) and `SPEC.md` (the work, plus Claude's round notes). Each round:
 
-Because both sides push to the same GitHub, step 1 can happen in a Claude Code web session
-and step 2 on your laptop.
+1. In Antigravity (for example a Remote Agent at antigravity.google, from any device), paste:
+   **Read NEON.md on branch `<branch>` and do the next round.**
+2. Neon builds, runs the checks, saves at most 3 images (or stills plus a small preview video)
+   to `review/round-N/`, fills in the Handoff report, and pushes.
+3. You tell Claude *"round N is done"*. Claude pulls, reviews only the report and those images,
+   pushes `## Round N+1 notes` to SPEC.md, and you paste the same line again.
+
+No laptop or extra network access is needed on the Claude side.
 
 ## Corrections to the original research prompt (checked against the plugin source)
 
@@ -136,4 +141,5 @@ and step 2 on your laptop.
 - `templates/DIRECTION.template.md`: the once-per-project art direction brief (web, 3D, video).
 - `templates/visual-check.mjs`: the screenshot and console-error gate for visual work.
 - `skills/director-mode/SKILL.md`: the Director mode playbook.
+- `templates/NEON.template.md`: Neon's standing per-round instructions (sync, build, check, review package, push).
 - `templates/director-loader.md`: the small loader skill installed on the laptop and in cloud sessions.

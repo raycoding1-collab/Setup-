@@ -117,7 +117,7 @@ import os, re, shutil, sys
 md, src, kit, kit_ref, begin, end, stamp = sys.argv[1:8]
 def render(name):
     return open(os.path.join(src, name), encoding="utf-8").read().replace("{{KIT}}", kit_ref)
-for name in ("SPEC.template.md", "DIRECTION.template.md", "visual-check.mjs"):
+for name in ("SPEC.template.md", "DIRECTION.template.md", "NEON.template.md", "visual-check.mjs"):
     with open(os.path.join(kit, name), "w", encoding="utf-8") as f:
         f.write(render(name))
 body = render("claude-md-contract.md").strip()
@@ -133,7 +133,7 @@ with open(md, "w", encoding="utf-8") as f:
     f.write(new)
 print("  \u2713 contract written to " + md)
 PY
-  ok "kit files (SPEC + DIRECTION templates, visual-check.mjs): $(tildify "$kit")"
+  ok "kit files (SPEC, DIRECTION, NEON templates, visual-check.mjs): $(tildify "$kit")"
 }
 
 # ---------------------------------------------------------------- args
@@ -470,11 +470,10 @@ fi
 if [ "$SPEC_ONLY" -eq 1 ]; then
   step "Cheat sheet (SPEC.md two-terminal mode)"
   cat <<'EOF'
-  1. Terminal 1, claude:  "Spec <feature> as SPEC.md on branch feat/<slug>, commit it, then stop."
-  2. Terminal 2:          git switch feat/<slug> && agy
-                          ->  "Implement SPEC.md exactly and finish with its Handoff report."
-  3. Terminal 1, claude:  "agy is done: review SPEC.md's Handoff report and git diff main...HEAD, run the gate."
-  4. Fix-ups:             Claude appends a "## Round 2" list to SPEC.md, and you repeat step 2.
+  1. Claude:  "Director mode: build <what>"  -> writes DIRECTION.md, SPEC.md, NEON.md and pushes.
+  2. agy (or an Antigravity Remote Agent):  "Read NEON.md on branch <branch> and do the next round."
+  3. Claude:  "round 1 is done"  -> reviews review/round-1/, writes Round 2 notes, pushes.
+  4. Repeat 2-3 with the same line until it's right.
   When you move to WSL/macOS/Linux, re-run ./setup.sh there to get the plugin and headless delegation.
 EOF
   exit 0
@@ -491,8 +490,8 @@ cat <<'EOF'
   3. Long runs:   /antigravity:status   ·   /antigravity:result <id>   ·   /antigravity:cancel <id>
   4. Review what agy did:   git diff --stat   then   /antigravity:review  (cross-model second opinion)
      Judge the look: Claude views <= 3 images in shots/; for video: /antigravity:media <file> "<what to check>"
-  5. Two-terminal / cloud fallback: ask Claude for a SPEC.md on a branch, then in terminal 2:
-       agy   →   "Implement SPEC.md exactly and finish with its Handoff report."
+  5. Paste mode (app / cloud): Claude pushes NEON.md + SPEC.md; in Antigravity paste
+       "Read NEON.md on branch <branch> and do the next round."   then tell Claude "round N is done"
   Health check any time: /antigravity:setup
 EOF
 [ "$SMOKE_RC" -ne 0 ] && exit 4

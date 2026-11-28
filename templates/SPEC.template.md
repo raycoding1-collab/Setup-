@@ -1,15 +1,11 @@
 # SPEC: <feature title>
 
-> **Executor (agy):** implement this spec end to end on the current branch, inside this repo only.
-> Follow `DIRECTION.md` for every visual decision; where it is silent, choose the quieter option.
-> Do not edit the tests listed under "Done when" to make them pass. Reuse existing code; add no
-> dead code, duplicated helpers or options nobody asked for. When finished, fill in
-> **Handoff report** below, commit on this branch, and push if a remote exists.
+> **Executor (Neon):** follow `NEON.md` (how to run a round) and `DIRECTION.md` (taste).
+> This round = the requirements below + the newest `## Round N notes`.
 >
-> **Human, terminal 2:** `git checkout <branch> && agy`, then type:
-> `Implement SPEC.md exactly and finish with its Handoff report.`
+> **Human:** paste into Antigravity: `Read NEON.md on branch <branch> and do the next round.`
 
-Branch: `feat/<slug>` · Base: `main` · Model: Gemini 4 Neon (High) · Direction: `DIRECTION.md`
+Branch: `<branch>` · Model: Gemini 4 Neon (High) · Direction: `DIRECTION.md` · Rules: `NEON.md`
 
 ## Goal
 <1–3 sentences: the user-visible outcome.>
